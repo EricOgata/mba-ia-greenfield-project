@@ -11,7 +11,7 @@ scope_description: "Video upload (direct presigned multipart to object storage),
 _Subprojects in scope:_
 
 - `nestjs-project/` — backend API, standalone video worker, Docker Compose additions (MinIO, Redis, `video-worker`), video entity/migration, storage module, BullMQ queue, FFmpeg/ffprobe processing, and tests.
-- `next-frontend/` — Frontend deferred: video upload/playback UI is out of scope for Phase 03 (backend challenge). No open decision in this document. The upload handshake contract is fixed here for the future client.
+- `next-frontend/` — Frontend deferred: video upload/playback UI is out of scope for Phase 03 (backend challenge). No frontend-only TD; cross-layer contracts (TD-02 upload handshake, TD-12 error catalog) document the impact on the future client.
 
 > As escolhas abaixo estão alinhadas com as "Decisões fechadas" do `docs/phases/phase-03-videos/action-plan.md`. Cada TD registra as alternativas consideradas, os trade-offs e a justificativa da escolha.
 
@@ -50,11 +50,11 @@ _Subprojects in scope:_
 
 ## TD-02: Upload Strategy for 10GB Files
 
-**Scope:** Backend
+**Scope:** Cross-layer
 
-**Capability:** Upload de vídeos com suporte a arquivos de até 10GB sem impacto na performance; Pré-cadastro automático do vídeo como rascunho ao iniciar o upload
+**Capability:** Transversal — covers: "Upload de vídeos com suporte a arquivos de até 10GB sem impacto na performance", "Pré-cadastro automático do vídeo como rascunho ao iniciar o upload"
 
-**Context:** A 10 GB upload cannot pass through the NestJS API process (memory, bandwidth, request timeout, connection duration) and cannot be a single presigned `PutObject`: Amazon S3 (and MinIO's S3 compatibility) limits a single `PUT` to **5 GB** (AWS docs: "With a single PUT operation, you can upload a single object up to 5 GB in size"). S3 multipart upload supports objects up to 48.8 TiB with up to **10,000 parts**, each part **5 MiB to 5 GiB** (except the last part), and each `UploadPart` can be pre-signed with a short-lived URL so the browser talks directly to MinIO. The API already needs to pre-register the video as `DRAFT` when the upload starts.
+**Context:** A 10 GB upload cannot pass through the NestJS API process (memory, bandwidth, request timeout, connection duration) and cannot be a single presigned `PutObject`: Amazon S3 (and MinIO's S3 compatibility) limits a single `PUT` to **5 GB** (AWS docs: "With a single PUT operation, you can upload a single object up to 5 GB in size"). S3 multipart upload supports objects up to 48.8 TiB with up to **10,000 parts**, each part **5 MiB to 5 GiB** (except the last part), and each `UploadPart` can be pre-signed with a short-lived URL so the browser talks directly to MinIO. The API already needs to pre-register the video as `DRAFT` when the upload starts. This is a cross-layer contract: the handshake and JSON payloads constrain both the future Next.js client and the NestJS API (frontend UI is out of scope for Phase 03, but the client contract is fixed here).
 
 **Options:**
 
@@ -129,7 +129,7 @@ _Subprojects in scope:_
 
 **Scope:** Backend
 
-**Capability:** Upload de vídeos com suporte a arquivos de até 10GB sem impacto na performance; Reprodução via streaming (sem necessidade de download completo)
+**Capability:** Transversal — covers: "Upload de vídeos com suporte a arquivos de até 10GB sem impacto na performance", "Reprodução via streaming (sem necessidade de download completo)"
 
 **Context:** The API and worker run inside the Docker Compose network, where MinIO is reachable as `http://minio:9000`; the browser runs outside Docker and must reach MinIO to upload presigned parts via `http://localhost:9000`. A SigV4 presigned URL signs the `Host` header (endpoint), so a URL signed against `minio:9000` is not valid/resolvable from the browser. The AWS SDK v3 S3 client needs `endpoint`, `forcePathStyle: true`, `region` (e.g. `us-east-1`) and static credentials (`S3_ACCESS_KEY`/`S3_SECRET_KEY`) for MinIO compatibility. MinIO supports S3 multipart APIs and presigned URLs, but **`PutBucketCors`/`DeleteBucketCors` are unsupported** in MinIO; CORS is enabled by default on all buckets for all HTTP verbs and can be restricted via the server setting `MINIO_API_CORS_ALLOW_ORIGIN` (default `*`).
 
@@ -162,7 +162,7 @@ _Subprojects in scope:_
 
 **Scope:** Backend
 
-**Capability:** Serviço de processamento em segundo plano (filas); Processamento automático do vídeo após upload (extração de duração e metadados)
+**Capability:** Transversal — covers: "Serviço de processamento em segundo plano (filas)", "Processamento automático do vídeo após upload (extração de duração e metadados)"
 
 **Context:** Video processing (ffprobe/ffmpeg) is CPU and I/O intensive and must not compete with HTTP request handling or block the API event loop. The architecture diagram already has a separate "Video Worker (FFmpeg)" container. The backend is a NestJS monorepo-style single package (`nestjs-project/`) with shared modules (`config`, `database`, `storage`, etc.).
 
@@ -194,7 +194,7 @@ _Subprojects in scope:_
 
 **Scope:** Backend
 
-**Capability:** Processamento automático do vídeo após upload (extração de duração e metadados); Geração automática de thumbnail a partir de um frame do vídeo
+**Capability:** Transversal — covers: "Processamento automático do vídeo após upload (extração de duração e metadados)", "Geração automática de thumbnail a partir de um frame do vídeo"
 
 **Context:** After upload completion, the worker must extract duration and video metadata and generate one thumbnail automatically. The target rule fixed in the plan is a **JPEG 640 px wide** thumbnail from a frame at **~10% of duration (minimum 1 s)**. The worker should avoid downloading a 10 GB file to local disk just to probe/seek; FFmpeg/ffprobe can read an HTTP(S) URL and MinIO supports `Range` requests. The tooling choice affects safety (shell injection), testability and dependencies.
 
@@ -227,7 +227,7 @@ _Subprojects in scope:_
 
 **Scope:** Backend
 
-**Capability:** Transversal — covers: Pré-cadastro automático do vídeo como rascunho ao iniciar o upload; Processamento automático do vídeo após upload (extração de duração e metadados); Geração automática de thumbnail a partir de um frame do vídeo
+**Capability:** Transversal — covers: "Pré-cadastro automático do vídeo como rascunho ao iniciar o upload", "Processamento automático do vídeo após upload (extração de duração e metadados)", "Geração automática de thumbnail a partir de um frame do vídeo"
 
 **Context:** A video has an explicit lifecycle reflected in the database: `DRAFT` while the upload is in progress, `PROCESSING` while queued/being processed, then `READY` or `ERROR`. The plan fixes BullMQ with **3 attempts**, final error stored with a reason, and the uploaded object kept in storage on failure. We must define transitions, idempotency and retry semantics so retries don't corrupt state and failures don't leave videos stuck in `PROCESSING`.
 
@@ -293,7 +293,7 @@ _Subprojects in scope:_
 
 **Scope:** Backend
 
-**Capability:** Reprodução via streaming (sem necessidade de download completo); Download do vídeo pelo usuário
+**Capability:** Transversal — covers: "Reprodução via streaming (sem necessidade de download completo)", "Download do vídeo pelo usuário"
 
 **Context:** Videos are stored privately in MinIO. Anonymous users must be able to stream `READY` videos (including Range requests for seeking/partial playback) and download them; `DRAFT`/`PROCESSING`/`ERROR` videos must not be playable. The action plan fixes API-proxied endpoints `/stream` (Range/206) and `/download` (`Content-Disposition: attachment`). A 10 GB response must not be buffered in memory.
 
@@ -330,7 +330,7 @@ _Subprojects in scope:_
 
 **Scope:** Backend
 
-**Capability:** Transversal — covers: Upload de vídeos com suporte a arquivos de até 10GB sem impacto na performance; Pré-cadastro automático do vídeo como rascunho ao iniciar o upload; Serviço de armazenamento de arquivos (vídeos e thumbnails); Reprodução via streaming (sem necessidade de download completo); Download do vídeo pelo usuário; Geração automática de thumbnail a partir de um frame do vídeo
+**Capability:** Transversal — covers: "Upload de vídeos com suporte a arquivos de até 10GB sem impacto na performance", "Pré-cadastro automático do vídeo como rascunho ao iniciar o upload", "Serviço de armazenamento de arquivos (vídeos e thumbnails)", "Reprodução via streaming (sem necessidade de download completo)", "Download do vídeo pelo usuário", "Geração automática de thumbnail a partir de um frame do vídeo"
 
 **Context:** The API must expose the upload lifecycle (start, sign parts, complete, abort), owner status/metadata, and public playback/download/thumbnail endpoints. Existing REST conventions require plural resource nouns, proper HTTP methods/status codes, and `publicId` addressing (TD-08). Authorization rules are in TD-11, streaming semantics in TD-09.
 
@@ -368,7 +368,7 @@ _Subprojects in scope:_
 
 **Scope:** Backend
 
-**Capability:** Transversal — covers: Upload de vídeos com suporte a arquivos de até 10GB sem impacto na performance; Pré-cadastro automático do vídeo como rascunho ao iniciar o upload; Reprodução via streaming (sem necessidade de download completo); Download do vídeo pelo usuário; Geração automática de thumbnail a partir de um frame do vídeo
+**Capability:** Transversal — covers: "Upload de vídeos com suporte a arquivos de até 10GB sem impacto na performance", "Pré-cadastro automático do vídeo como rascunho ao iniciar o upload", "Serviço de armazenamento de arquivos (vídeos e thumbnails)", "Reprodução via streaming (sem necessidade de download completo)", "Download do vídeo pelo usuário", "Geração automática de thumbnail a partir de um frame do vídeo"
 
 **Context:** The backend already has a global JWT guard (`JwtAuthGuard` + `@Public()` decorator) and `CurrentUser` (`JwtPayload.sub` = user ID, `email`). Each user has a 1:1 `Channel` (`channels.user_id`); videos belong to a channel. Upload/management must require an authenticated owner; stream/download/thumbnail are anonymous for `READY` videos. Public endpoints must not reveal whether a non-`READY` or unknown video exists (avoid existence leaks), and ownership must be enforced server-side (never trusting a client-supplied channel/user ID).
 
@@ -413,11 +413,11 @@ _Subprojects in scope:_
 
 ## TD-12: Error Contract and Catalog for Video Operations
 
-**Scope:** Backend
+**Scope:** Cross-layer
 
-**Capability:** Transversal — covers: Upload de vídeos com suporte a arquivos de até 10GB sem impacto na performance; Pré-cadastro automático do vídeo como rascunho ao iniciar o upload; Reprodução via streaming (sem necessidade de download completo); Download do vídeo pelo usuário; Geração automática de thumbnail a partir de um frame do vídeo
+**Capability:** Transversal — covers: "Upload de vídeos com suporte a arquivos de até 10GB sem impacto na performance", "Pré-cadastro automático do vídeo como rascunho ao iniciar o upload", "Reprodução via streaming (sem necessidade de download completo)", "Download do vídeo pelo usuário", "Geração automática de thumbnail a partir de um frame do vídeo"
 
-**Context:** Phase 02 established the error envelope `{ statusCode, error, message }` via `DomainException` + `DomainExceptionFilter` and `ValidationExceptionFilter` (`VALIDATION_ERROR`). Phase 03 adds video/upload/storage failure modes. Clients need machine-readable codes; internal storage/S3 details (endpoints, presigned signatures, stack traces) must not leak.
+**Context:** Phase 02 established the error envelope `{ statusCode, error, message }` via `DomainException` + `DomainExceptionFilter` and `ValidationExceptionFilter` (`VALIDATION_ERROR`). Phase 03 adds video/upload/storage failure modes. Clients need machine-readable codes; internal storage/S3 details (endpoints, presigned signatures, stack traces) must not leak. This is a cross-layer contract: the NestJS API emits the envelope and the future Next.js frontend switches on its codes.
 
 **Options:**
 
@@ -501,7 +501,7 @@ _Subprojects in scope:_
 | ID | Scope | Decision | Recommendation | Choice |
 |----|-------|----------|---------------|--------|
 | TD-01 | Backend | Queue Technology | BullMQ + Redis | A (BullMQ + Redis) |
-| TD-02 | Backend | Upload Strategy for 10GB Files | Direct presigned multipart to MinIO | A (presigned multipart, 100 MiB default part size) |
+| TD-02 | Cross-layer | Upload Strategy for 10GB Files | Direct presigned multipart to MinIO | A (presigned multipart, 100 MiB default part size) |
 | TD-03 | Backend | Storage Buckets and Key Organization | Single private bucket with prefixes | A (`streamtube` bucket, `videos/{publicId}/source`, `thumbnails/{publicId}.jpg`) |
 | TD-04 | Backend | MinIO Endpoint Topology, S3 Config and CORS | Dual endpoint (internal data + public presign) | A (`S3_ENDPOINT` internal, `S3_PUBLIC_ENDPOINT` presign, MinIO server CORS) |
 | TD-05 | Backend | Video Worker Runtime and Topology | Separate `video-worker` container (standalone NestJS) | A (separate container, standalone NestJS app, FFmpeg/ffprobe in image) |
@@ -511,7 +511,7 @@ _Subprojects in scope:_
 | TD-09 | Backend | Streaming and Download Strategy | API proxy with Range/206 + `stream.pipeline` | A |
 | TD-10 | Backend | API Surface and Resource Addressing | Flat `/videos` + `/upload/*` actions, `publicId` | A |
 | TD-11 | Backend | Authorization Model and Matrix | Global JWT + `@Public()` playback + service-layer owner check | A |
-| TD-12 | Backend | Error Contract and Catalog | Extend `DomainException` + `DomainExceptionFilter` | A |
+| TD-12 | Cross-layer | Error Contract and Catalog | Extend `DomainException` + `DomainExceptionFilter` | A |
 
 ---
 
