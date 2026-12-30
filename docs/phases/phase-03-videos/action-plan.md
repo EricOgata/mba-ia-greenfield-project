@@ -71,28 +71,32 @@
 
 ## Checkpoint 1 — Research
 
-**Status:** Pendente
-**Branch:** `feature/phase-03-research` (a partir de `dev`)
+**Status:** Aguardando revisão
+**Branch:** `feature/phase-03-research` (mergeada em `dev`)
 **Artefato:** `docs/decisions/technical-decisions-phase-03-videos.md`
 
-- [ ] Consultar documentação oficial/context7 das libs candidatas (BullMQ, SDK S3/MinIO, presigned multipart, NestJS)
-- [ ] Escrever `docs/decisions/technical-decisions-phase-03-videos.md` com opções, trade-offs e escolha para:
-  - [ ] Tecnologia da fila (BullMQ vs RabbitMQ vs SQS)
-  - [ ] Estratégia de upload multipart pré-assinado (incluindo o limite de 5 GB do PUT simples)
-  - [ ] Estratégia de streaming/download com Range/206
-  - [ ] Worker separado + FFmpeg/ffprobe e regra do thumbnail
-  - [ ] Ciclo de status, retries e falhas
-  - [ ] Identificador público único (`publicId`)
-  - [ ] Organização de buckets/chaves no storage
-  - [ ] Superfície da API, autorização, matriz de autorização e catálogo de erros
-  - [ ] Pontos operacionais: endpoint interno vs público do MinIO para pré-assinatura, CORS e backpressure no streaming
-- [ ] Commitar na branch e mergear em `dev`
+- [x] Consultar documentação oficial/context7 das libs candidatas (BullMQ, SDK S3/MinIO, presigned multipart, NestJS)
+- [x] Escrever `docs/decisions/technical-decisions-phase-03-videos.md` com opções, trade-offs e escolha para:
+  - [x] Tecnologia da fila (BullMQ vs RabbitMQ vs SQS)
+  - [x] Estratégia de upload multipart pré-assinado (incluindo o limite de 5 GB do PUT simples)
+  - [x] Estratégia de streaming/download com Range/206
+  - [x] Worker separado + FFmpeg/ffprobe e regra do thumbnail
+  - [x] Ciclo de status, retries e falhas
+  - [x] Identificador público único (`publicId`)
+  - [x] Organização de buckets/chaves no storage
+  - [x] Superfície da API, autorização, matriz de autorização e catálogo de erros
+  - [x] Pontos operacionais: endpoint interno vs público do MinIO para pré-assinatura, CORS e backpressure no streaming
+- [x] Commitar na branch e mergear em `dev`
 
 **Checkpoint de revisão:** aguardar validação do usuário antes de iniciar o planejamento.
 
 **Observações do checkpoint:**
 
-- _(preencher ao concluir)_
+- Documento criado com 12 TDs (`TD-01` a `TD-12`), alinhadas às "Decisões fechadas" deste plano, mais seção de contratos derivados (fila, variáveis de ambiente, notas operacionais) e fontes consultadas.
+- Pontos confirmados em documentação oficial/context7: limite de 5 GB do `PutObject` simples (AWS S3); multipart com até 10.000 partes de 5 MiB–5 GiB; `CompleteMultipartUpload` exige ETags em ordem crescente; URLs pré-assinadas SigV4 válidas por até 7 dias e vinculadas ao host do endpoint (daí `S3_ENDPOINT` interno vs `S3_PUBLIC_ENDPOINT` para o browser); MinIO não suporta `PutBucketCors`/`DeleteBucketCors` (CORS habilitado por padrão para todos os verbos, restringível por `MINIO_API_CORS_ALLOW_ORIGIN`); BullMQ com `attempts`/`backoff`/`jobId` e `@nestjs/bullmq` (`@Processor`/`WorkerHost`).
+- O plano de ação (`Checkpoint 3`) menciona "CORS no bucket"; o documento registra que no MinIO o CORS é configuração de servidor, não operação de bucket — ajustar a redação no planejamento/implementação (SI-03.1/SI-03.3).
+- Nada foi validado em runtime neste checkpoint (apenas documentação); códigos HTTP e nomes finais de erros/endpoints serão fixados no Checkpoint 2.
+- Commits na `feature/phase-03-research` e merge em `dev`; nada enviado ao remoto.
 
 ## Checkpoint 2 — Planejamento
 
@@ -213,3 +217,4 @@ Pontos técnicos obrigatórios na implementação:
 |---|---|---|---|---|
 | 2026-12-30 | Plano de ação criado e commitado | `feature/phase-03-research` (a partir de `dev`) | Concluído | Decisões fechadas e plano documentado |
 | 2026-12-30 | Checkpoint 0 — Setup e baseline | `feature/phase-03-research` (mergeada em `dev`) | Concluído | Infra no ar, baseline executado (`lint` com dívida pré-existente da Fase 02), `AGENTS.md` criados, `DESAFIO.md` e plano commitados |
+| 2026-12-30 | Checkpoint 1 — Research | `feature/phase-03-research` (mergeada em `dev`) | Aguardando revisão | 12 TDs documentadas em `technical-decisions-phase-03-videos.md`, fontes oficiais/context7 consultadas; aguardando validação antes do planejamento |
