@@ -5,7 +5,7 @@
 > `phase-03-videos.md` e `progress.md`) serão criados/atualizados nos checkpoints
 > correspondentes.
 >
-> **Status geral:** Não iniciado
+> **Status geral:** Em andamento
 > **Criado em:** 2026-12-30
 > **Última atualização:** 2026-12-30
 
@@ -45,24 +45,29 @@
 
 ## Checkpoint 0 — Setup e baseline
 
-**Status:** Pendente
-**Branch:** `dev` (criação a partir da `main`)
+**Status:** Concluído
+**Branch:** `feature/phase-03-research` (mergeada em `dev`)
 
-- [ ] Subir a infraestrutura atual (`db`, `mailpit`, `nestjs-api`) e conferir `docker compose ps`
-- [ ] Rodar baseline no container:
-  - [ ] `npm test -- --runInBand`
-  - [ ] `npm run test:e2e`
-  - [ ] `npx tsc --noEmit`
-  - [ ] `npm run lint`
-- [ ] Criar branch `dev` a partir da `main`
-- [ ] Criar port mínimo da fundação de IA para OpenCode:
-  - [ ] `AGENTS.md` na raiz espelhando `CLAUDE.md`
-  - [ ] `nestjs-project/AGENTS.md` espelhando `nestjs-project/CLAUDE.md`
-- [ ] Commitar o `DESAFIO.md` e este plano na branch de research/planejamento (não commitar diretamente na `main`)
+- [x] Subir a infraestrutura atual (`db`, `mailpit`, `nestjs-api`) e conferir `docker compose ps`
+- [x] Rodar baseline no container:
+  - [x] `npm test -- --runInBand`
+  - [x] `npm run test:e2e`
+  - [x] `npx tsc --noEmit`
+  - [x] `npm run lint`
+- [x] Criar branch `dev` a partir da `main`
+- [x] Criar port mínimo da fundação de IA para OpenCode:
+  - [x] `AGENTS.md` na raiz espelhando `CLAUDE.md`
+  - [x] `nestjs-project/AGENTS.md` espelhando `nestjs-project/CLAUDE.md`
+- [x] Commitar o `DESAFIO.md` e este plano na branch de research/planejamento (não commitar diretamente na `main`)
 
 **Observações do checkpoint:**
 
-- _(preencher ao concluir)_
+- Infra atual no ar: `db` (healthy), `mailpit` (healthy) e `nestjs-api` (running); `pg_isready` retornou `accepting connections`. Containers órfãos de execuções anteriores (`minio`, `minio-init`, `redis`, `video-worker`) foram deixados intactos.
+- `.env` local criado a partir de `.env.example` (gitignored), com `MAIL_FROM` devidamente entre aspas para o parser do Compose. O `.env.example` ainda contém a versão sem aspas adequadas — corrigir quando a infra da fase tocar esse arquivo.
+- Banco local continha resíduos de execuções anteriores (`videos` table e enum `verification_tokens_type_enum`); objetos removidos para restaurar o schema da Fase 02 antes do baseline.
+- Baseline: `npm test -- --runInBand` — 23 suites / 144 testes verdes; `npm run test:e2e` — 3 suites / 52 testes verdes; `npx tsc --noEmit` — exit 0. `npm run lint` falha com dívida pré-existente da Fase 02: 190 problemas (150 erros, 40 warnings) em arquivos TS não alterados neste checkpoint.
+- `AGENTS.md` na raiz e em `nestjs-project/` espelham os `CLAUDE.md` correspondentes (apenas o título muda); `.claude/` mantido intacto.
+- `DESAFIO.md`, este plano e os `AGENTS.md` commitados na `feature/phase-03-research` e mergeados em `dev`; nada enviado ao remoto.
 
 ## Checkpoint 1 — Research
 
@@ -207,3 +212,4 @@ Pontos técnicos obrigatórios na implementação:
 | Data | Checkpoint | Branch | Status | Resumo |
 |---|---|---|---|---|
 | 2026-12-30 | Plano de ação criado e commitado | `feature/phase-03-research` (a partir de `dev`) | Concluído | Decisões fechadas e plano documentado |
+| 2026-12-30 | Checkpoint 0 — Setup e baseline | `feature/phase-03-research` (mergeada em `dev`) | Concluído | Infra no ar, baseline executado (`lint` com dívida pré-existente da Fase 02), `AGENTS.md` criados, `DESAFIO.md` e plano commitados |
