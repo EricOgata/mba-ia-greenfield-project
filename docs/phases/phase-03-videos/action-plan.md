@@ -1,0 +1,209 @@
+# Plano de Ação — Fase 03: Upload e Processamento de Vídeos
+
+> Arquivo operacional para conduzir e acompanhar a execução do desafio.
+> Os artefatos oficiais da fase (`context.md`, `validation.md`, `library-refs.md`,
+> `phase-03-videos.md` e `progress.md`) serão criados/atualizados nos checkpoints
+> correspondentes.
+>
+> **Status geral:** Não iniciado
+> **Criado em:** 2026-12-30
+> **Última atualização:** 2026-12-30
+
+## Legenda
+
+- `[ ]` Pendente
+- `[~]` Em andamento
+- `[x]` Concluído
+- Status de checkpoint: `Pendente` | `Em andamento` | `Aguardando revisão` | `Concluído`
+
+## Decisões fechadas
+
+| Tema | Decisão |
+|---|---|
+| Ferramenta | OpenCode + port mínimo da fundação de IA (`AGENTS.md` na raiz e em `nestjs-project/`), mantendo `.claude/` intacto e atualizando os `CLAUDE.md` |
+| Fila | Redis + BullMQ |
+| Upload | Multipart upload pré-assinado direto no MinIO (partes padrão de 100 MiB → ~103 partes para 10 GB), com endpoints para iniciar, assinar partes, concluir e abortar |
+| Streaming/download | API proxy com suporte a `Range`/`206 Partial Content` (`/stream`) e `Content-Disposition: attachment` (`/download`), anônimos para vídeos `READY` |
+| Worker | Container `video-worker` separado no Compose, NestJS standalone, com `ffmpeg`/`ffprobe` na imagem |
+| Status | `DRAFT → PROCESSING → READY \| ERROR`; BullMQ com 3 tentativas; erro final gravado com motivo, objeto mantido no storage |
+| URL única | `publicId` curto (NanoID) com constraint `UNIQUE` no banco, separado do UUID interno |
+| API | Iniciar upload, assinar partes, concluir/abortar, consultar status/metadados, stream, download e thumbnail |
+| Thumbnail | JPEG 640px, frame a ~10% da duração (mínimo 1s), endpoint público `GET /videos/:publicId/thumbnail` para vídeos `READY` |
+| Autorização | Upload e gestão exigem usuário autenticado dono do canal; stream/download/thumbnail são anônimos para vídeos `READY` |
+| Git | `dev` a partir da `main`; branches `feature/*` por etapa/SI; merge em `dev`; merge final `dev → main`; nada direto na `main` |
+| Entrega | Tudo local, sem push |
+| Execução | Checkpoints ao fim de research, planejamento e cada SI |
+
+## Estratégia de branches
+
+- `main`: somente recebe o merge final de `dev`.
+- `dev`: branch de integração, criada a partir da `main`.
+- `feature/phase-03-research`: decisões técnicas.
+- `feature/phase-03-planning`: pipeline de planejamento (`context`, `validation`, `library-refs`, plano).
+- `feature/phase-03-si-xx-...`: uma branch por Step Implementation, criada a partir de `dev` e mergeada em `dev`.
+- Merge final: `dev → main`.
+
+## Checkpoint 0 — Setup e baseline
+
+**Status:** Pendente
+**Branch:** `dev` (criação a partir da `main`)
+
+- [ ] Subir a infraestrutura atual (`db`, `mailpit`, `nestjs-api`) e conferir `docker compose ps`
+- [ ] Rodar baseline no container:
+  - [ ] `npm test -- --runInBand`
+  - [ ] `npm run test:e2e`
+  - [ ] `npx tsc --noEmit`
+  - [ ] `npm run lint`
+- [ ] Criar branch `dev` a partir da `main`
+- [ ] Criar port mínimo da fundação de IA para OpenCode:
+  - [ ] `AGENTS.md` na raiz espelhando `CLAUDE.md`
+  - [ ] `nestjs-project/AGENTS.md` espelhando `nestjs-project/CLAUDE.md`
+- [ ] Commitar o `DESAFIO.md` e este plano na branch de research/planejamento (não commitar diretamente na `main`)
+
+**Observações do checkpoint:**
+
+- _(preencher ao concluir)_
+
+## Checkpoint 1 — Research
+
+**Status:** Pendente
+**Branch:** `feature/phase-03-research` (a partir de `dev`)
+**Artefato:** `docs/decisions/technical-decisions-phase-03-videos.md`
+
+- [ ] Consultar documentação oficial/context7 das libs candidatas (BullMQ, SDK S3/MinIO, presigned multipart, NestJS)
+- [ ] Escrever `docs/decisions/technical-decisions-phase-03-videos.md` com opções, trade-offs e escolha para:
+  - [ ] Tecnologia da fila (BullMQ vs RabbitMQ vs SQS)
+  - [ ] Estratégia de upload multipart pré-assinado (incluindo o limite de 5 GB do PUT simples)
+  - [ ] Estratégia de streaming/download com Range/206
+  - [ ] Worker separado + FFmpeg/ffprobe e regra do thumbnail
+  - [ ] Ciclo de status, retries e falhas
+  - [ ] Identificador público único (`publicId`)
+  - [ ] Organização de buckets/chaves no storage
+  - [ ] Superfície da API, autorização, matriz de autorização e catálogo de erros
+  - [ ] Pontos operacionais: endpoint interno vs público do MinIO para pré-assinatura, CORS e backpressure no streaming
+- [ ] Commitar na branch e mergear em `dev`
+
+**Checkpoint de revisão:** aguardar validação do usuário antes de iniciar o planejamento.
+
+**Observações do checkpoint:**
+
+- _(preencher ao concluir)_
+
+## Checkpoint 2 — Planejamento
+
+**Status:** Pendente
+**Branch:** `feature/phase-03-planning` (a partir de `dev`)
+**Artefatos:** `docs/phases/phase-03-videos/context.md`, `validation.md`, `library-refs.md`, `phase-03-videos.md`
+
+- [ ] `plan-context` → `context.md` no formato da Fase 02
+- [ ] `plan-validate` → `validation.md`, iterando até fechar em `status: clean`
+- [ ] `plan-resolve` → `library-refs.md` com versões e APIs confirmadas via context7 (BullMQ, ioredis, `@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner`, nanoid etc.)
+- [ ] `plan-build` → `phase-03-videos.md` com:
+  - [ ] Step Implementations:
+    - [ ] SI-03.1 — Infra Compose: MinIO, Redis, `video-worker`; FFmpeg na imagem; envs e healthchecks
+    - [ ] SI-03.2 — Domínio/persistência: entidade `Video`, migration, repository, enum de status, `publicId`, relação com canal
+    - [ ] SI-03.3 — Storage module: cliente S3/MinIO, criação de bucket, multipart (criar/pré-assinar partes/completar/abortar), leitura por range
+    - [ ] SI-03.4 — Módulo de vídeos/API: controllers, services, DTOs, autorização, upload, status, stream/download/thumbnail, erros
+    - [ ] SI-03.5 — Fila + worker: produtor BullMQ, worker standalone, ffprobe/metadados, thumbnail, atualização de status e retry
+    - [ ] SI-03.6 — E2E completo, fixture de vídeo pequeno gerado por FFmpeg, testes de multipart e Range, docs e fechamento
+  - [ ] Technical Specifications:
+    - [ ] Data Model
+    - [ ] API Contracts
+    - [ ] Authorization Matrix
+    - [ ] Error Catalog
+    - [ ] Events/Messages (fila)
+  - [ ] Dependency Map
+  - [ ] Deliverables
+- [ ] Revisar criticamente todos os artefatos
+- [ ] Commitar na branch e mergear em `dev`
+
+**Checkpoint de revisão:** aguardar validação do usuário antes de implementar.
+
+**Observações do checkpoint:**
+
+- _(preencher ao concluir)_
+
+## Checkpoint 3 — Implementação SI a SI
+
+**Status:** Pendente
+**Regra:** para cada SI, criar `feature/phase-03-si-xx-...` a partir de `dev`, implementar, testar, atualizar `progress.md`, commitar, mergear em `dev` e apresentar checkpoint.
+
+Pontos técnicos obrigatórios na implementação:
+
+- `S3_ENDPOINT` interno (`http://minio:9000`) para o backend e `S3_PUBLIC_ENDPOINT` para URLs pré-assinadas acessíveis fora do Docker, com CORS no bucket.
+- Streaming via `pipeline` direto do MinIO para a resposta, sem bufferizar o arquivo inteiro.
+- Part size configurável para testes (5 MiB) e padrão de 100 MiB para suportar 10 GB em ~103 partes.
+- Testes de integração reais com PostgreSQL, Redis e MinIO; e2e com vídeo de poucos segundos gerado por FFmpeg.
+- Seguir padrões existentes do módulo `auth/`, repository pattern, DTOs, validação e tratamento de erros.
+- Consultar documentação oficial/context7 antes de implementar com cada biblioteca.
+
+| SI | Branch | Status | Testes do SI | `tsc` | `lint` | Checkpoint |
+|---|---|---|---|---|---|---|
+| SI-03.1 | `feature/phase-03-si-01-...` | Pendente | [ ] | [ ] | [ ] | [ ] |
+| SI-03.2 | `feature/phase-03-si-02-...` | Pendente | [ ] | [ ] | [ ] | [ ] |
+| SI-03.3 | `feature/phase-03-si-03-...` | Pendente | [ ] | [ ] | [ ] | [ ] |
+| SI-03.4 | `feature/phase-03-si-04-...` | Pendente | [ ] | [ ] | [ ] | [ ] |
+| SI-03.5 | `feature/phase-03-si-05-...` | Pendente | [ ] | [ ] | [ ] | [ ] |
+| SI-03.6 | `feature/phase-03-si-06-...` | Pendente | [ ] | [ ] | [ ] | [ ] |
+
+**Observações do checkpoint:**
+
+- _(preencher ao concluir cada SI)_
+
+## Checkpoint 4 — Fechamento
+
+**Status:** Pendente
+
+- [ ] Rodar Definition of Done completo no container:
+  - [ ] `npm test -- --runInBand`
+  - [ ] `npm run test:e2e`
+  - [ ] `npx tsc --noEmit`
+  - [ ] `npm run lint`
+- [ ] Atualizar `CLAUDE.md` e `AGENTS.md` (raiz e `nestjs-project/`) com:
+  - [ ] Módulo de vídeos e endpoints
+  - [ ] Fila, worker e storage
+  - [ ] Novos comandos e serviços do Compose
+- [ ] Revisar `progress.md` e exportar OpenAPI se aplicável
+- [ ] Merge final da última branch em `dev`
+- [ ] Merge `dev → main` (sem commits diretos na `main`)
+- [ ] Conferir o checklist de critérios de aceite item a item
+- [ ] Entregar resumo final (tudo local, sem push)
+
+**Observações do checkpoint:**
+
+- _(preencher ao concluir)_
+
+## Critérios de aceite (checklist final)
+
+### Decisões e planejamento
+
+- [ ] `technical-decisions-phase-03-videos.md` com decisões em aberto resolvidas e justificadas (fila, upload, streaming, processamento/thumbnail, ciclo de status)
+- [ ] `docs/phases/phase-03-videos/` com `context.md`, `validation.md` (`clean`), `phase-03-videos.md`, `progress.md` e `library-refs.md`
+- [ ] Plano com SIs `SI-03.x`, Technical Specifications (Data Model, API Contracts, Authorization Matrix, Error Catalog, Events/Messages), Dependency Map e Deliverables
+
+### Implementação — feature
+
+- [ ] Upload de até 10 GB sem travar a API, com pré-cadastro do vídeo como rascunho
+- [ ] Processamento automático após upload: extração de duração/metadados e geração de thumbnail
+- [ ] URL única por vídeo, sem conflito
+- [ ] Streaming funcionando (sem download completo) e download disponível
+- [ ] Ciclo de status (`DRAFT → PROCESSING → READY | ERROR`) refletido no banco
+
+### Implementação — infraestrutura e qualidade
+
+- [ ] Object storage, fila e worker subindo via `docker compose` junto com o backend
+- [ ] Migration cria a tabela de vídeos; entidade ligada ao canal
+- [ ] Testes nos níveis adequados, verdes (`npm test` e `npm run test:e2e`)
+- [ ] Definition of Done completa: suíte verde + `npx tsc --noEmit` (código 0) + `npm run lint`
+- [ ] Git Flow respeitado (`feature/*` a partir de `dev`, sem commit direto na `main`)
+
+### Documentação e ferramenta
+
+- [ ] `CLAUDE.md`/`AGENTS.md` atualizados com a seção de vídeos, coerentes com o código
+- [ ] Fundação de IA portada para OpenCode (ou equivalente) e artefatos da fase entregues no mesmo formato
+
+## Registro de execução
+
+| Data | Checkpoint | Branch | Status | Resumo |
+|---|---|---|---|---|
+| 2026-12-30 | Plano de ação criado e commitado | `feature/phase-03-research` (a partir de `dev`) | Concluído | Decisões fechadas e plano documentado |
